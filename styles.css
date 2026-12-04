@@ -956,3 +956,99 @@ body { background: transparent; }
 .fdots i { width: 11px; height: 11px; border-radius: 50%; background: var(--fill-2); }
 .fdots i.on { background: var(--green); }
 .tile .feelnote { margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- v10 (2026-12-04): compact phone layout, less scrolling ---------- */
+@media (max-width: 600px) {
+  main { padding: calc(46px + env(safe-area-inset-top)) 12px 16px; }
+  .nav-row { height: 46px; }
+  .circ { width: 34px; height: 34px; }
+  .lt { margin: 0 4px 8px; }
+  .lt h1 { font-size: 28px; }
+  .sh { margin: 16px 4px 6px; }
+  .sh h2 { font-size: 19px; }
+  .grouplabel { margin: 14px 14px 5px; }
+  .foot { margin: 6px 14px 0; }
+  .card { padding: 12px 14px; border-radius: 14px; }
+  .row { min-height: 42px; padding: 7px 14px; gap: 10px; }
+  .row .sq { width: 28px; height: 28px; border-radius: 7px; }
+  .row .sq .i { width: 17px; height: 17px; }
+  .row .s { font-size: 13px; }
+  .empty { padding: 12px 14px; font-size: 14px; }
+  .howto { margin: 0 4px 10px; font-size: 14px; }
+  .seg { margin-bottom: 10px; }
+
+  /* Today */
+  .weeknav { margin: 0 4px 2px; }
+  .weeknav button { padding: 2px 0; }
+  .week { margin-bottom: 2px; }
+  .wd { gap: 3px; padding: 2px 0; }
+  .wd svg { width: 30px; height: 30px; }
+  .ringcard { grid-template-columns: 104px 1fr; gap: 14px; }
+  .ringcard svg { width: 104px; height: 104px; }
+  .ringleg { gap: 5px; }
+  .ringleg .v { font-size: 19px; }
+  .upnext, .plancta { padding: 10px 12px; gap: 12px; margin-top: 8px; border-radius: 14px; }
+  .upnext { padding: 0; }
+  .un-main { padding: 8px 4px 8px 12px; gap: 12px; }
+  .upnext .t { font-size: 16px; }
+  .upnext .k, .upnext .s { font-size: 13px; }
+  .upnext .sq, .plancta .sq { width: 36px; height: 36px; border-radius: 10px; }
+  .upnext .sq .i, .plancta .sq .i { width: 20px; height: 20px; }
+  .plancta .t { font-size: 16px; }
+  .plancta .s { font-size: 13px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tiles > .watertile, .tiles > :only-child { grid-column: 1 / -1; }
+  .tile { padding: 10px 12px; border-radius: 14px; min-width: 0; }
+  .tile .top { font-size: 14px; }
+  .tile .top .tm { font-size: 13px; }
+  .tile .val { margin-top: 3px; }
+  .tile .thumbs { margin-top: 6px; gap: 4px; }
+  .tile .thumbs img, .tile .thumbs span { width: 36px; height: 46px; border-radius: 7px; }
+  .watertile .glasses { margin: 6px 0 4px; gap: 4px; }
+  .glass { width: 22px; height: 28px; }
+  .glass.full i { height: 21px; }
+  .wbtns .big { font-size: 22px; }
+  .wbtns .btn, .wbtns .wminus { height: 34px; }
+  .wbtns .wminus { width: 34px; }
+
+  /* Train / plan */
+  .trainlay { gap: 10px; }
+  .bodymap { max-width: 150px; }
+  .legend { margin-top: 4px; }
+  .areapick { gap: 6px; }
+  .apick { height: 36px; padding: 0 13px; font-size: 15px; }
+
+  /* Photos / Calendar / Progress */
+  .angles { gap: 8px; }
+  .angle { aspect-ratio: 3 / 3.8; }
+  .strip img { width: 62px; height: 82px; }
+  .calhead { margin-bottom: 6px; }
+  .cal { gap: 2px; }
+  .cd { padding: 2px 0; gap: 1px; }
+  .cd svg { width: 30px; height: 30px; }
+  .cd .wv { height: 30px; }
+  .cd .ph, .cd .noph { width: 32px; height: 40px; }
+  .peek { grid-template-columns: 70px 1fr; gap: 12px; }
+  .peek svg { width: 70px; height: 70px; }
+  .stats3 { gap: 8px; }
+  .stat { padding: 10px; }
+
+  /* Sheets */
+  .sbar { height: 50px; margin-bottom: 2px; }
+  .sheet .field { margin-bottom: 10px; }
+  .bigentry { padding: 8px 0 2px; }
+  .bigentry input { font-size: 48px; height: 60px; }
+  .stepper button, .stepper input { height: 48px; }
+  .btn { height: 46px; }
+}
+
+/* goal plans (Plan a workout) */
+.goalpick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 2px; }
+.gpick { border: 0; border-radius: 14px; background: var(--fill); color: var(--ink); text-align: left; padding: 10px 12px; display: grid; gap: 2px; transition: background-color .2s, color .2s, transform .15s var(--ease-out); }
+.gpick:active { transform: scale(.96); }
+.gpick .t { font-size: 15px; font-weight: 650; }
+.gpick .s { font-size: 13px; color: var(--ink-2); line-height: 1.3; }
+.gpick.on { background: var(--pink); color: #fff; }
+.gpick.on .s { color: rgba(255,255,255,.85); }
+.plantip { font-size: 13px; color: var(--ink-2); line-height: 1.4; margin: 8px 4px 4px; }
+.plantip b { color: var(--ink); font-weight: 650; }

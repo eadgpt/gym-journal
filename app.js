@@ -679,8 +679,11 @@ const IMG_BASE = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/mai
 
 /* ---------- Plan a workout: pick areas, get the best picks for them ---------- */
 const getPlan = (d) => meta("plan:" + d);
-const planTarget = (e) => e.t === "cardio" ? "20 min" : e.t === "time" ? `${GOAL.perEx} × 30s` : `${GOAL.perEx} × ${GOAL.reps}`;
-function buildPlan(areas) {
+const planTarget = (e, it) => e.t === "cardio" ? "20 min" : e.t === "time" ? `${GOAL.perEx} × 30s` : `${GOAL.perEx} × ${it?.reps || GOAL.reps}`;
+const goalPlan = (id) => (window.GOALPLANS || []).find((g) => g.id === id);
+function buildPlan(areas, goal) {
+  const g = goal && goalPlan(goal);
+  if (g) return g.items.filter(([aid, n]) => areaExercises(aid).some((e) => e.key === n)).map(([aid, n, why, reps]) => ({ area: aid, key: n, why, reps: reps || g.reps }));
   const per = areas.length === 1 ? 4 : areas.length === 2 ? 3 : 2;
   const items = [];
   areas.forEach((aid) => {
@@ -713,9 +716,9 @@ async function viewTrain() {
         const e = areaExercises(it.area, true).find((x) => x.key === it.key) || { key: it.key, n: exName(it.key), t: "reps" };
         const done = today.filter((x) => x.ex === it.key).length, target = e.t === "cardio" ? 1 : GOAL.perEx, full = done >= target;
         return { html: `<div class="row exrow planrow${full ? " done" : ""}">
-          <button class="exmain" data-act="planLog" data-area="${it.area}" data-key="${esc(it.key)}">
+          <button class="exmain" data-act="planLog" data-area="${it.area}" data-key="${esc(it.key)}"${it.reps ? ` data-reps="${it.reps}"` : ""}>
             <span class="tick">${full ? icon("check") : ""}</span>
-            <div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div>
+            <div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e, it)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div>
             ${done && !full ? `<span class="badge">${done}/${target}</span>` : ""}
           </button>
           ${e.img ? `<button class="seehow" data-act="seeHow" data-area="${it.area}" data-key="${esc(it.key)}" aria-label="See how to do ${esc(e.n)}">${icon("photo")}<span>See how</span></button>` : ""}
@@ -723,7 +726,7 @@ async function viewTrain() {
       });
       const nDone = rows.filter((r) => r.full).length;
       planHTML = `<div class="sh" style="margin-top:0"><h2>Today's plan</h2><span class="aside gray">${nDone === rows.length ? "All done" : `${nDone} of ${rows.length} done`}</span></div>
-        <div class="planbar"><i style="width:${Math.round(nDone / rows.length * 100)}%"></i></div>
+        <div class="planbar"><i style="width:${Math.round(nDone / rows.length * 100)}%"></i></div>${goalPlan(plan.goal) ? `<div class="plantip"><b>${esc(goalPlan(plan.goal).name)}</b> · ${esc(goalPlan(plan.goal).rest)}</div>` : ""}
         <div class="group" id="hPlan">${rows.map((r) => r.html).join("")}</div>
         <div class="foot"><button class="linkbtn" data-act="planNew">Change plan</button> · <button class="linkbtn" data-act="planClear">Clear plan</button></div>`;
     } else {
@@ -763,7 +766,7 @@ async function viewTrain() {
   <div class="foot">Focus areas show first and get suggested on Today.</div>`;
 }
 
-async function logSheet(areaId, key) {
+async function logSheet(areaId, key, planReps) {
   const area = AREAS.find((a) => a.id === areaId), e = areaExercises(areaId, true).find((x) => x.key === key);
   if (!e) return;
   const last = await lastSetsFor(e.key, S.date);
@@ -771,7 +774,7 @@ async function logSheet(areaId, key) {
   const todays = async () => (await req(store("sets").index("ex").getAll(e.key))).filter((s) => s.date === S.date).sort((a, b) => a.at - b.at);
   let cur = await todays();
   const seed = cur[cur.length - 1] || last?.sets[0];
-  const wv = seed?.kg ? round1(toUnit(seed.kg)) : 0, rv = seed?.reps || GOAL.reps, mv = seed?.min || 20, sv = seed?.sec || 30;
+  const wv = seed?.kg ? round1(toUnit(seed.kg)) : 0, rv = seed?.reps || planReps || GOAL.reps, mv = seed?.min || 20, sv = seed?.sec || 30;
   const stepper = (id, val, label) => `<div class="field"><div class="grouplabel" style="margin:0 4px 6px">${label}</div><div class="stepper"><button data-step="${id}" data-d="-1" aria-label="Less">−</button><input type="number" inputmode="decimal" id="${id}" value="${val}" aria-label="${label}"><button data-step="${id}" data-d="1" aria-label="More">+</button></div></div>`;
   const inputs = e.t === "cardio" ? stepper("sMin", mv, "Minutes")
     : e.t === "time" ? stepper("sSec", sv, "Seconds")
@@ -1307,7 +1310,7 @@ function bind(m) {
       else if (act === "logEx") logSheet(S.area, d.key);
       else if (act === "seeHow") showHow(areaExercises(d.area || S.area, true).find((x) => x.key === d.key));
       else if (act === "planNew") planSheet();
-      else if (act === "planLog") logSheet(d.area, d.key);
+      else if (act === "planLog") logSheet(d.area, d.key, +d.reps || 0);
       else if (act === "planClear") { const old = await getPlan(S.date); await del("meta", "plan:" + S.date); render(); toast("Plan cleared", "trash", undo(async () => { await meta("plan:" + S.date, old); render(); })); }
       else if (act === "addEx") addExerciseSheet(S.area);
       else if (act === "unhide") { const keys = areaExercises(d.id, true).map((x) => x.key); EX.hidden = EX.hidden.filter((k) => !keys.includes(k)); await saveEx(); render(); toast("Exercises back in the list"); }
@@ -1583,32 +1586,42 @@ function mergeSheet(areaId, from) {
 /* plan a workout */
 async function planSheet() {
   const existing = await getPlan(S.date);
-  let sel = existing?.areas?.length ? [...existing.areas] : S.focus.length ? [...S.focus] : [];
+  let goal = existing?.goal && goalPlan(existing.goal) ? existing.goal : null;
+  let sel = goal ? [] : existing?.areas?.length ? [...existing.areas] : S.focus.length ? [...S.focus] : [];
   openSheet({
     title: "Plan a workout", left: "Cancel", right: "Use plan",
     body: `
-      <div class="howto" style="margin-top:4px">What do you want to improve today? Pick one or more.</div>
+      <div class="howto" style="margin-top:4px">Pick a look you're after, or one or more areas.</div>
+      <div class="goalpick">${(window.GOALPLANS || []).map((g) => `<button class="gpick${goal === g.id ? " on" : ""}" data-g="${g.id}"><span class="t">${esc(g.name)}</span><span class="s">${esc(g.sub)}</span></button>`).join("")}</div>
+      <div class="grouplabel" style="margin:10px 4px 6px">Or by area</div>
       <div class="areapick">${AREAS.map((a) => `<button class="apick${sel.includes(a.id) ? " on" : ""}" data-a="${a.id}">${S.focus.includes(a.id) ? icon("star", "i star") : ""}${a.name}</button>`).join("")}</div>
+      <div class="plantip" id="ppTip" hidden></div>
       <div class="grouplabel" id="ppLabel"></div>
       <div class="group" id="ppList"></div>
-      <div class="foot">Each exercise is ${GOAL.perEx} sets of ${GOAL.reps} (change in Settings → Goals). Fewer areas means more exercises per area.</div>`,
+      <div class="foot" id="ppFoot">Each exercise is ${GOAL.perEx} sets of ${GOAL.reps} (change in Settings → Goals). Fewer areas means more exercises per area.</div>`,
     onOpen: (s) => {
       const draw = () => {
-        const items = buildPlan(sel);
+        const items = buildPlan(sel, goal), g = goalPlan(goal);
+        $("#ppTip", s).hidden = !g; $("#ppFoot", s).hidden = !!g; if (g) $("#ppTip", s).textContent = g.rest;
         $("#ppLabel", s).textContent = items.length ? `Your workout · ${items.length} exercises` : "";
         $("#ppList", s).innerHTML = items.length
-          ? items.map((it, i) => { const e = areaExercises(it.area, true).find((x) => x.key === it.key); return `<div class="row ppr" style="--i:${i}"><span class="ppn num">${i + 1}</span><div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div></div>`; }).join("")
+          ? items.map((it, i) => { const e = areaExercises(it.area, true).find((x) => x.key === it.key); return `<div class="row ppr" style="--i:${i}"><span class="ppn num">${i + 1}</span><div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e, it)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div></div>`; }).join("")
           : `<div class="empty">Tap an area above to see suggested exercises.</div>`;
         $("[data-sb=r]", s).disabled = !items.length;
       };
       s.querySelectorAll(".apick").forEach((b) => (b.onclick = () => {
         const a = b.dataset.a; sel = sel.includes(a) ? sel.filter((x) => x !== a) : [...sel, a];
-        b.classList.toggle("on", sel.includes(a)); buzz(6); draw();
+        b.classList.toggle("on", sel.includes(a)); goal = null; s.querySelectorAll(".gpick").forEach((x) => x.classList.remove("on")); buzz(6); draw();
+      }));
+      s.querySelectorAll(".gpick").forEach((b) => (b.onclick = () => {
+        goal = goal === b.dataset.g ? null : b.dataset.g; sel = [];
+        s.querySelectorAll(".gpick").forEach((x) => x.classList.toggle("on", x.dataset.g === goal));
+        s.querySelectorAll(".apick").forEach((x) => x.classList.remove("on")); buzz(6); draw();
       }));
       draw();
       $("[data-sb=r]", s).onclick = async () => {
-        const items = buildPlan(sel); if (!items.length) return;
-        await meta("plan:" + S.date, { areas: sel, items });
+        const items = buildPlan(sel, goal); if (!items.length) return;
+        await meta("plan:" + S.date, { areas: goal ? [...new Set(items.map((x) => x.area))] : sel, goal, items });
         closeSheet(); if (S.tab !== "train") go("train"); else { S.area = null; render(); }
         toast(`Plan ready · ${items.length} exercises`, "target");
       };

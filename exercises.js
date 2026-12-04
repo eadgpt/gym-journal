@@ -11,7 +11,10 @@ window.AREAS = [
     { n: "Machine Chest Press", img: "Machine_Bench_Press", eq: "Machine", t: "reps", h: "Handles at chest height. Push out smooth, slow on the way back." },
     { n: "Cable Fly", img: "Cable_Crossover", eq: "Cable", t: "reps", h: "Slight bend in elbows, hug a big tree. Squeeze chest at the middle." },
     { n: "Push-up", img: "Pushups", eq: "Bodyweight", t: "body", h: "Hands under shoulders, body straight. Chest to floor, push up." },
-    { n: "Chest Dip", img: "Dips_-_Chest_Version", eq: "Dip bars", t: "body", h: "Lean forward a little, lower until shoulders below elbows, press up." }
+    { n: "Chest Dip", img: "Dips_-_Chest_Version", eq: "Dip bars", t: "body", h: "Lean forward a little, lower until shoulders below elbows, press up." },
+    { n: "Decline Bench Press", img: "Decline_Barbell_Bench_Press", eq: "Barbell / Smith · decline bench", t: "reps", h: "Bench tilted head-down, feet hooked. Lower bar to lower chest, press up. Main lower-chest builder." },
+    { n: "Decline Dumbbell Press", img: "Decline_Dumbbell_Bench_Press", eq: "Dumbbells · decline bench", t: "reps", h: "Head-down bench, press dumbbells up over lower chest and slightly together. Squeeze at the top." },
+    { n: "High-to-Low Cable Fly", img: "Cable_Crossover", eq: "Cable", t: "reps", h: "Pulleys set high. Step forward, bring hands down and together in front of your hips. Squeeze, return slow. Carves the lower chest line." }
   ]},
   { id: "back", name: "Back", emoji: "🔙", ex: [
     { n: "Lat Pulldown", img: "Wide-Grip_Lat_Pulldown", eq: "Cable", t: "reps", h: "Wide grip, pull bar to upper chest, elbows down and back." },
@@ -35,7 +38,12 @@ window.AREAS = [
     { n: "Preacher Curl", img: "Preacher_Curl", eq: "Machine / EZ bar", t: "reps", h: "Arms on pad, full stretch at bottom, squeeze at top." },
     { n: "Triceps Pushdown", img: "Triceps_Pushdown", eq: "Cable", t: "reps", h: "Elbows at sides, push rope or bar down until arms straight." },
     { n: "Overhead Triceps Extension", img: "Cable_Rope_Overhead_Triceps_Extension", eq: "Cable / Dumbbell", t: "reps", h: "Weight behind head, extend arms up. Deep stretch." },
-    { n: "Close-grip Bench Press", img: "Close-Grip_Barbell_Bench_Press", eq: "Barbell", t: "reps", h: "Hands shoulder-width, elbows tucked. Heavy triceps work." }
+    { n: "Close-grip Bench Press", img: "Close-Grip_Barbell_Bench_Press", eq: "Barbell", t: "reps", h: "Hands shoulder-width, elbows tucked. Heavy triceps work." },
+    { n: "Incline Dumbbell Curl", img: "Incline_Dumbbell_Curl", eq: "Dumbbells · incline bench", t: "reps", h: "Lie back on a 45-60° bench, arms hanging straight down. Curl up without moving elbows. Long stretch, shapes the biceps peak." },
+    { n: "Concentration Curl", img: "Concentration_Curls", eq: "Dumbbell", t: "reps", h: "Sit, elbow braced on inner thigh. Curl slowly, squeeze hard 1 second at the top." },
+    { n: "Cable Curl", img: "Standing_Biceps_Cable_Curl", eq: "Cable", t: "reps", h: "Stand at a low pulley, elbows at sides. Curl up, constant tension all the way." },
+    { n: "Dumbbell Kickback", img: "Tricep_Dumbbell_Kickback", eq: "Dumbbell", t: "reps", h: "Hinge forward, upper arm parallel to floor. Straighten arm back, squeeze triceps 1 second." },
+    { n: "Bench Dip", img: "Bench_Dips", eq: "Bench", t: "body", h: "Hands on bench edge behind you, lower until elbows ~90°, press up. Keep shoulders down." }
   ]},
   { id: "legs", name: "Legs", emoji: "🦵", ex: [
     { n: "Back Squat", img: "Barbell_Full_Squat", eq: "Barbell", t: "reps", h: "Bar on upper back, sit down between heels, knees track toes, stand up." },
@@ -80,3 +88,24 @@ window.PLANS = {
   core: [["Plank", "Core strength and a stable middle."], ["Hanging Knee Raise", "Lower abs."], ["Cable Crunch", "Abs with added weight."], ["Pallof Press", "Stops twisting, protects your back."]],
   cardio: [["Incline Treadmill Walk", "Burns fat, easy on the joints."], ["Rowing Machine", "Works the whole body."], ["Stationary Bike", "Try 30s hard, 90s easy."]]
 };
+
+// Goal plans for "Plan a workout": a fixed set of exercises for one look you're after.
+// reps = target reps per set (overrides the usual goal; an item's 4th value overrides per exercise), rest = tip shown with the plan.
+window.GOALPLANS = [
+  { id: "g_arms", name: "Defined arms", sub: "Lean, sharp arms without bulk", reps: 15, rest: "Light-moderate weight, 12–15 reps, 45–60s rest, slow lowering. Definition shows when body fat drops, so keep cardio + protein steady.", items: [
+    ["arms", "Triceps Pushdown", "Triceps are 2/3 of the arm. The horseshoe shows first."],
+    ["arms", "Incline Dumbbell Curl", "Long stretch, shapes the biceps peak."],
+    ["arms", "Overhead Triceps Extension", "Long head of the triceps, fills the back of the arm."],
+    ["arms", "Hammer Curl", "Brachialis + forearm, the line between biceps and triceps."],
+    ["arms", "Concentration Curl", "Strict squeeze, no momentum. Separation."],
+    ["arms", "Dumbbell Kickback", "Finisher. Squeeze 1s at the top."],
+    ["shoulders", "Lateral Raise", "Capped side delts make arms look sharper."]
+  ]},
+  { id: "g_lowpec", name: "Lower chest", sub: "Sharper lower pec line", reps: 10, rest: "Moderate-heavy on presses (8–10 reps), 12–15 on flys. Pressing downward hits the lower fibers. Lower body fat makes the line visible.", items: [
+    ["chest", "Decline Bench Press", "Main lower-chest builder. Go heavy."],
+    ["chest", "Chest Dip", "Lean forward. Bodyweight lower-chest king."],
+    ["chest", "Decline Dumbbell Press", "Each side alone, deeper squeeze."],
+    ["chest", "High-to-Low Cable Fly", "Draws the lower chest line. Squeeze down and in.", 15],
+    ["chest", "Pec Deck (Chest Fly Machine)", "Inner chest finisher, clean edge.", 15]
+  ]}
+];
