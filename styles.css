@@ -1169,4 +1169,4 @@ body { background: transparent; }
   .planrow .mv { width: 68px; height: 51px; }
 }
 /* breathing room between the week strip and the rings card */
-@media (max-width: 600px) { .weekwrap { margin-bottom: 14px; } }
+@media (max-width: 600px) { .weekwrap { margin-bottom: 22px; } }
