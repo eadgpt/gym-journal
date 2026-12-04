@@ -1168,3 +1168,5 @@ body { background: transparent; }
   .planrow .t { font-size: 15.5px; line-height: 1.25; }
   .planrow .mv { width: 68px; height: 51px; }
 }
+/* breathing room between the week strip and the rings card */
+@media (max-width: 600px) { .weekwrap { margin-bottom: 14px; } }
