@@ -18,7 +18,7 @@ const round1 = (n) => Math.round(n * 10) / 10;
 const round2 = (n) => Math.round(n * 100) / 100;
 const weekStart = (k) => { const d = parseKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dkey(d); };
 const MORNING_START = 4, MORNING_END = 12; // weigh-in + photos happen in the morning
-const GOAL = { sets: 12, fuel: 5, water: 8, weight: null, perEx: 3, reps: 12 }; // ring goals (changeable in Settings); weight goal in kg
+const GOAL = { sets: 12, fuel: 5, water: 8, weight: null, startKg: null, days: 3, perEx: 3, reps: 12 }; // ring goals (changeable in Settings); weight goal in kg
 
 let urls = [];
 const url = (blob) => { if (!blob) return ""; const u = URL.createObjectURL(blob); urls.push(u); return u; };
@@ -639,28 +639,38 @@ function foodSheet(kind, existing) {
 /* ======================================================================
    TRAIN
    ====================================================================== */
-const BODY = {
+/* Anatomy figure. Shapes are drawn for the left half (viewBox 200 × 410) and mirrored. */
+const SKIN = [
+  "M100 8C88 8 82 17 82 30C82 39 85 47 90 52L90 63C86 68 76 71 66 74C52 77 44 86 43 100C42 112 40 122 37 134C34 145 33 153 32 162C28 176 24 194 22 213C19 217 15 224 14 232C13 238 16 238 18 233L21 227C20 236 19 246 22 247C24 247 25 240 26 235C26 242 26 249 29 249C31 249 31 241 32 235C33 240 34 245 36 244C38 243 37 234 37 228C38 224 38 219 36 214C41 200 46 186 50 173C54 163 56 150 58 138C60 129 63 119 66 112C68 124 71 134 73 146C75 160 77 170 76 180C73 190 69 200 68 214C66 240 68 268 74 296C76 303 76 308 75 314C71 326 70 340 73 354C76 367 80 380 82 390C81 395 74 399 74 403C75 408 88 408 94 405C97 402 95 396 94 391C94 378 96 366 97 354C99 340 98 326 95 314C95 308 95 303 96 296C98 276 99 252 100 226"
+];
+const MUSCLES = {
   front: [
-    ["shoulders", '<ellipse cx="61" cy="90" rx="19" ry="14"/>', '<ellipse cx="139" cy="90" rx="19" ry="14"/>'],
-    ["chest", '<rect x="72" y="80" width="27" height="44" rx="13"/>', '<rect x="101" y="80" width="27" height="44" rx="13"/>'],
-    ["arms", '<rect x="35" y="100" width="20" height="64" rx="10"/>', '<rect x="145" y="100" width="20" height="64" rx="10"/>', '<rect x="29" y="168" width="19" height="62" rx="9.5"/>', '<rect x="152" y="168" width="19" height="62" rx="9.5"/>'],
-    ["core", '<rect x="76" y="128" width="48" height="74" rx="13"/>'],
-    ["legs", '<rect x="72" y="230" width="27" height="88" rx="13.5"/>', '<rect x="101" y="230" width="27" height="88" rx="13.5"/>', '<rect x="74" y="324" width="23" height="78" rx="11.5"/>', '<rect x="103" y="324" width="23" height="78" rx="11.5"/>']
+    ["shoulders", "M70 76C58 77 47 84 46 97C45 105 46 112 49 116C53 109 58 103 63 99C67 92 70 85 74 78Z"],
+    ["chest", "M99 82C91 78 81 77 75 80C70 86 66 94 64 102C66 112 72 121 82 122C90 123 97 119 99 115Z"],
+    ["arms", "M49 119C54 110 60 104 63 104C63 117 60 130 55 142C52 148 47 152 44 150C43 140 45 128 49 119Z", "M44 156C48 157 53 153 55 148C54 163 49 178 43 192C40 200 37 207 34 211L25 209C27 192 31 176 36 163C38 157 41 155 44 156Z"],
+    ["core", "M99 126C93 125 86 126 85 129L85 141C89 143 95 142 99 141Z", "M99 145C94 144 87 145 85 147L85 159C89 161 95 160 99 159Z", "M99 163C94 162 88 163 86 165L86 177C90 179 95 178 99 177Z", "M99 181C94 180 89 181 87 183C88 196 92 209 99 217Z", "M70 118C74 123 78 126 82 127C82 145 82 168 84 190C85 196 86 200 86 203C82 197 78 192 78 186C79 170 76 152 74 142C72 134 71 125 70 118Z"],
+    ["legs", "M75 207C71 226 70 252 74 274C76 283 79 290 81 291C82 272 82 248 83 232C81 222 78 213 75 207Z", "M79 207C83 215 86 223 86 232C85 250 84 272 85 291C87 292 90 290 91 286C93 262 92 238 89 224C86 218 83 212 79 207Z", "M93 250C96 260 96 276 95 290C93 297 88 299 86 295C87 282 90 266 93 250Z", "M85 211C90 219 95 224 99 226C98 238 97 244 95 250C93 236 89 222 85 211Z", "M76 315C73 328 73 345 77 362C79 372 82 380 84 385C85 365 84 335 81 314Z", "M90 313C95 321 96 338 93 354C92 361 90 366 89 368C88 350 87 328 90 313Z"]
   ],
   back: [
-    ["shoulders", '<ellipse cx="61" cy="90" rx="19" ry="14"/>', '<ellipse cx="139" cy="90" rx="19" ry="14"/>'],
-    ["back", '<rect x="72" y="80" width="56" height="94" rx="15"/>', '<rect x="79" y="177" width="42" height="25" rx="10"/>'],
-    ["arms", '<rect x="35" y="100" width="20" height="64" rx="10"/>', '<rect x="145" y="100" width="20" height="64" rx="10"/>', '<rect x="29" y="168" width="19" height="62" rx="9.5"/>', '<rect x="152" y="168" width="19" height="62" rx="9.5"/>'],
-    ["glutes", '<rect x="72" y="205" width="27" height="38" rx="14"/>', '<rect x="101" y="205" width="27" height="38" rx="14"/>'],
-    ["legs", '<rect x="72" y="247" width="27" height="72" rx="13.5"/>', '<rect x="101" y="247" width="27" height="72" rx="13.5"/>', '<rect x="74" y="324" width="23" height="78" rx="11.5"/>', '<rect x="103" y="324" width="23" height="78" rx="11.5"/>']
+    ["shoulders", "M70 78C58 79 47 85 46 98C45 105 46 112 49 116C55 110 61 105 67 101C71 95 74 89 76 84Z"],
+    ["back", "M99 58C95 62 93 68 90 70C85 73 78 74 72 77C79 82 83 88 87 96C91 108 95 124 99 138Z", "M75 89C71 95 68 101 65 105C67 121 72 133 78 145C83 154 90 160 96 165C93 140 86 110 75 89Z", "M99 144C97 156 97 164 99 168C91 168 85 160 80 152C80 166 82 178 81 188C87 191 94 193 99 193Z"],
+    ["arms", "M49 119C54 110 60 106 64 106C64 119 61 132 56 142C52 148 47 152 44 150C43 140 45 128 49 119Z", "M44 156C48 157 53 153 55 148C54 163 49 178 43 192C40 200 37 207 34 211L25 209C27 192 31 176 36 163C38 157 41 155 44 156Z"],
+    ["glutes", "M99 197C91 192 82 193 77 196C72 205 69 217 71 229C76 238 90 240 99 232Z"],
+    ["legs", "M71 235C70 255 72 275 77 292C79 295 82 296 83 293C82 275 82 255 83 241C79 240 74 238 71 235Z", "M87 242C86 258 85 276 86 293C89 297 94 294 95 288C97 270 98 252 98 236C95 240 91 242 87 242Z", "M81 312C74 320 71 334 74 346C77 352 82 351 84 345C86 334 85 320 81 312Z", "M88 312C95 318 99 332 96 346C93 355 87 354 86 345C86 334 86 320 88 312Z"]
   ]
+};
+const DETAIL = {
+  front: "M90 56C93 64 96 70 99 76M99 77C90 75 81 77 73 76M79 295C82 292 86 293 88 296M100 128V214",
+  back: "M100 60V196M78 100C82 108 88 114 94 116M78 300C83 303 88 303 92 300M90 352V388"
 };
 function bodySVG(view, load) {
   const lvl = (n) => (!n ? "" : n < 6 ? " l1" : n < 12 ? " l2" : " l3");
-  const hips = view === "front" ? '<rect class="head" x="74" y="205" width="52" height="22" rx="10"/>' : "";
+  const both = (inner) => `${inner}<g transform="matrix(-1 0 0 1 200 0)">${inner}</g>`;
+  const paths = (list, cls = "") => list.map((d) => `<path${cls} d="${d}"/>`).join("");
   return `<svg class="bodymap" viewBox="0 0 200 410" role="img" aria-label="Body map, ${view} view. Tap an area.">
-    <circle class="head" cx="100" cy="38" r="22"/><rect class="head" x="90" y="58" width="20" height="16" rx="6"/>${hips}
-    ${BODY[view].map(([id, ...shapes]) => `<g class="rg${lvl(load[id])}${S.focus.includes(id) ? " focus" : ""}" data-act="area" data-id="${id}" role="button" aria-label="${AREAS.find((a) => a.id === id).name}">${shapes.join("")}</g>`).join("")}
+    ${both(paths(SKIN, ' class="skin"'))}
+    ${MUSCLES[view].map(([id, ...shapes]) => `<g class="rg${lvl(load[id])}${S.focus.includes(id) ? " focus" : ""}" data-act="area" data-id="${id}" role="button" aria-label="${AREAS.find((a) => a.id === id).name}">${both(paths(shapes))}</g>`).join("")}
+    ${both(`<path class="detail" d="${DETAIL[view]}"/>`)}
   </svg>`;
 }
 /* Exercise library. Every exercise has a fixed key (built-ins: their original name; your own: "c_…").
@@ -676,6 +686,9 @@ function areaExercises(areaId, withHidden) {
 }
 const saveEx = () => meta("exlib", { names: EX.names, custom: EX.custom, hidden: EX.hidden });
 const IMG_BASE = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
+
+/* small looping "gif": start and finish pictures take turns */
+const movePic = (e) => `<span class="mv" aria-hidden="true">${[0, 1].map((i) => `<img src="${IMG_BASE}${encodeURIComponent(e.img)}/${i}.jpg" alt="" loading="lazy" decoding="async" onerror="this.parentElement.classList.add('off')">`).join("")}${icon("photo")}</span>`;
 
 /* ---------- Plan a workout: pick areas, get the best picks for them ---------- */
 const getPlan = (d) => meta("plan:" + d);
@@ -721,7 +734,7 @@ async function viewTrain() {
             <div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e, it)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div>
             ${done && !full ? `<span class="badge">${done}/${target}</span>` : ""}
           </button>
-          ${e.img ? `<button class="seehow" data-act="seeHow" data-area="${it.area}" data-key="${esc(it.key)}" aria-label="See how to do ${esc(e.n)}">${icon("photo")}<span>See how</span></button>` : ""}
+          ${e.img ? `<button class="mvbtn" data-act="seeHow" data-area="${it.area}" data-key="${esc(it.key)}" aria-label="See how to do ${esc(e.n)}">${movePic(e)}</button>` : ""}
         </div>`, full };
       });
       const nDone = rows.filter((r) => r.full).length;
@@ -1187,6 +1200,89 @@ function periodLabel(p, range) {
   return parseKey(p + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
+/* ---------- My goals ---------- */
+async function setGoalWeight(v) {
+  const kg = v > 20 && v < 400 ? round2(fromUnit(v)) : null;
+  if (kg !== GOAL.weight) {
+    // remember where you started, so progress towards the goal can be measured
+    const latest = (await all("weight")).sort((a, b) => a.date.localeCompare(b.date)).pop();
+    GOAL.startKg = kg && latest ? latest.kg : null;
+  }
+  GOAL.weight = kg;
+  await meta("goals", { ...GOAL });
+}
+
+const goalRow = (ic, cls, title, value, pct, note) => `<div class="goal">
+  <div class="gtop"><span class="gname ${cls}">${icon(ic)}${title}</span><b class="num">${value}</b></div>
+  ${pct == null ? "" : `<div class="gbar" role="progressbar" aria-label="${title}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i class="${cls}" style="width:${pct}%"></i></div>`}
+  <div class="gnote">${note}</div></div>`;
+
+async function goalsCard(weights, sets, food) {
+  const t = todayKey(), ws = weekStart(t), dayNo = Math.round((parseKey(t) - parseKey(ws)) / 864e5) + 1;
+  const water = await req(store("meta").getAll(IDBKeyRange.bound("water:", "water:\uffff")));
+  const pct = (a, b) => Math.max(0, Math.min(100, Math.round(a / b * 100)));
+  const thisWeek = (d) => d >= ws && d <= t;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  const byDay = [...weights].sort((a, b) => a.date.localeCompare(b.date));
+  const now = byDay[byDay.length - 1];
+  let weightRow;
+  if (!GOAL.weight) weightRow = goalRow("scale", "c-indigo", "Weight", "Not set", null, "Tap Edit to set a goal weight.");
+  else if (!now) weightRow = goalRow("scale", "c-indigo", "Weight", `Goal ${wFmt(GOAL.weight)} ${S.unit}`, 0, "Weigh in once to start tracking.");
+  else {
+    const start = GOAL.startKg ?? byDay[0].kg, whole = start - GOAL.weight, left = now.kg - GOAL.weight;
+    const reached = Math.abs(left) < 0.07 || (whole > 0 ? left <= 0 : whole < 0 ? left >= 0 : false);
+    const done = reached ? 100 : whole ? pct(start - now.kg, whole) : 0;
+    const moved = Math.abs(toUnit(start - now.kg)).toFixed(1), towards = whole ? (start - now.kg) / whole > 0 : false;
+    weightRow = goalRow("scale", "c-indigo", "Weight", `${wFmt(now.kg)} → ${wFmt(GOAL.weight)} ${S.unit}`, done,
+      reached ? "Goal reached" : `<b>${Math.abs(toUnit(left)).toFixed(1)} ${S.unit} to go</b> · ${done}% there${+moved ? ` · ${moved} ${S.unit} ${towards ? "closer" : "further"} since ${wFmt(start)}` : ""}`);
+  }
+
+  const trained = new Set(sets.map((s) => s.date));
+  const weekDays = [...trained].filter(thisWeek).length;
+  const workoutRow = goalRow("train", "c-pink", "Workout days", `${weekDays}/${GOAL.days} this week`, pct(weekDays, GOAL.days),
+    `${weekDays >= GOAL.days ? "Weekly goal reached" : `<b>${plural(GOAL.days - weekDays, "more day")}</b> to go`} · ${plural(trained.size, "day")} trained in total`);
+
+  const weekSets = sets.filter((s) => thisWeek(s.date)).length, setGoal = GOAL.sets * GOAL.days;
+  const setsRow = goalRow("target", "c-pink", "Sets", `${weekSets}/${setGoal} this week`, pct(weekSets, setGoal), `${GOAL.sets} sets a day × ${GOAL.days} days`);
+
+  const waterDays = water.filter((m) => m.val >= GOAL.water);
+  const today = water.find((m) => m.key === "water:" + t)?.val || 0;
+  const waterWeek = waterDays.filter((m) => thisWeek(m.key.slice(6))).length;
+  const waterRow = goalRow("drop", "c-cyan", "Water", `${today}/${GOAL.water} today`, pct(today, GOAL.water),
+    `Hit on <b>${waterWeek} of ${plural(dayNo, "day")}</b> this week · ${plural(waterDays.length, "day")} in total`);
+
+  const meals = {}; food.forEach((f) => (meals[f.date] = (meals[f.date] || 0) + 1));
+  const todayFood = meals[t] || 0, foodWeek = Object.keys(meals).filter((d) => thisWeek(d) && meals[d] >= GOAL.fuel).length;
+  const foodRow = goalRow("food", "c-orange", "Food & drink logged", `${todayFood}/${GOAL.fuel} today`, pct(todayFood, GOAL.fuel), `Hit on <b>${foodWeek} of ${plural(dayNo, "day")}</b> this week`);
+
+  return `<div class="sh" style="margin-top:0"><h2>My goals</h2><button class="aside" data-act="editGoals">Edit</button></div>
+  <div class="card goals" id="hGoals">${weightRow}${workoutRow}${setsRow}${waterRow}${foodRow}</div>`;
+}
+
+function goalsSheet() {
+  const rows = [["days", "Workout days per week", "bg-pink", "train", 1, 7], ["sets", "Sets per workout day", "bg-pink", "target", 1, 60], ["water", "Glasses of water per day", "bg-cyan", "drop", 1, 20], ["fuel", "Meals and drinks per day", "bg-orange", "food", 1, 20]];
+  openSheet({
+    title: "My goals", right: "Done",
+    body: `<div class="group" style="margin-top:4px">
+        <div class="row ico"><span class="sq bg-indigo">${icon("scale")}</span><div class="main"><div class="t">Goal weight</div></div>
+          <input type="number" inputmode="decimal" step="0.1" id="mgWeight" class="goalin" placeholder="None" value="${GOAL.weight ? wFmt(GOAL.weight) : ""}" aria-label="Goal weight in ${S.unit}"><span class="muted">${S.unit}</span></div>
+        ${rows.map(([key, t, bg, ic, lo, hi]) => `<div class="row ico"><span class="sq ${bg}">${icon(ic)}</span><div class="main"><div class="t">${t}</div></div>
+          <div class="ministep" data-goal="${key}" data-lo="${lo}" data-hi="${hi}"><button data-d="-1" aria-label="Less">${icon("minus")}</button><span class="num">${GOAL[key]}</span><button data-d="1" aria-label="More">${icon("plus")}</button></div></div>`).join("")}
+      </div>
+      <div class="foot">Weight progress is counted from your weight on the day you set the goal.</div>`,
+    onOpen: (s) => {
+      const redraw = () => render();
+      $("#mgWeight", s).onchange = async (e) => { await setGoalWeight(parseFloat(e.target.value)); if (!GOAL.weight) e.target.value = ""; redraw(); };
+      s.querySelectorAll(".ministep").forEach((ms) => ms.querySelectorAll("button").forEach((b) => (b.onclick = async () => {
+        const key = ms.dataset.goal, v = Math.min(+ms.dataset.hi, Math.max(+ms.dataset.lo, GOAL[key] + Number(b.dataset.d)));
+        GOAL[key] = v; $("span", ms).textContent = v;
+        await meta("goals", { ...GOAL }); redraw();
+      })));
+    }
+  });
+}
+
 async function viewProgress() {
   const [weights, sets, food, photos, feels] = await Promise.all([all("weight"), all("sets"), all("food"), all("photos"), req(store("meta").getAll(IDBKeyRange.bound("day:", "day:\uffff")))]);
   const r = S.range;
@@ -1209,8 +1305,10 @@ async function viewProgress() {
   const lastP = angPhotos.find((p) => p.date === S.cmpB) || angPhotos[angPhotos.length - 1];
   const dateOpts = (sel) => angPhotos.map((p) => `<option value="${p.date}"${p === sel ? " selected" : ""}>${fmt(p.date, { day: "numeric", month: "short", year: "numeric" })}</option>`).join("");
 
-  return `<div class="cols"><div class="col">
-  <div class="seg" id="hRange">${["day", "week", "month"].map((x) => `<button data-act="range" data-r="${x}" class="${r === x ? "on" : ""}">${x === "day" ? "D" : x === "week" ? "W" : "M"}</button>`).join("")}</div>
+  const goals = await goalsCard(weights, sets, food);
+
+  return `<div class="cols"><div class="col">${goals}
+  <div class="seg" id="hRange" style="margin-top:14px">${["day", "week", "month"].map((x) => `<button data-act="range" data-r="${x}" class="${r === x ? "on" : ""}">${x === "day" ? "D" : x === "week" ? "W" : "M"}</button>`).join("")}</div>
 
   <div class="card" id="hChart">
     <div class="tile" style="padding:0;background:none">
@@ -1311,6 +1409,7 @@ function bind(m) {
       else if (act === "seeHow") showHow(areaExercises(d.area || S.area, true).find((x) => x.key === d.key));
       else if (act === "planNew") planSheet();
       else if (act === "planLog") logSheet(d.area, d.key, +d.reps || 0);
+      else if (act === "editGoals") goalsSheet();
       else if (act === "planClear") { const old = await getPlan(S.date); await del("meta", "plan:" + S.date); render(); toast("Plan cleared", "trash", undo(async () => { await meta("plan:" + S.date, old); render(); })); }
       else if (act === "addEx") addExerciseSheet(S.area);
       else if (act === "unhide") { const keys = areaExercises(d.id, true).map((x) => x.key); EX.hidden = EX.hidden.filter((k) => !keys.includes(k)); await saveEx(); render(); toast("Exercises back in the list"); }
@@ -1420,7 +1519,7 @@ async function openSettings() {
       <div class="group">
         <div class="row ico"><span class="sq bg-green">${icon("target")}</span><div class="main"><div class="t">Goal weight</div><div class="s">Shown on the chart and weight card</div></div>
           <input type="number" inputmode="decimal" step="0.1" id="gWeight" class="goalin" placeholder="None" value="${GOAL.weight ? wFmt(GOAL.weight) : ""}" aria-label="Goal weight in ${S.unit}"><span class="muted">${S.unit}</span></div>
-        ${[["perEx", "Sets per exercise", "Your usual: 3", "bg-pink", "train", 1, 10], ["reps", "Reps per set", "Starting number for new exercises", "bg-pink", "train", 1, 50], ["sets", "Sets per day", "Train ring", "bg-pink", "train", 1, 60], ["fuel", "Meals and drinks per day", "Fuel ring", "bg-orange", "food", 1, 20], ["water", "Glasses of water per day", "Fuel ring", "bg-cyan", "drop", 1, 20]].map(([key, t, sub, bg, ic, lo, hi]) => `
+        ${[["perEx", "Sets per exercise", "Your usual: 3", "bg-pink", "train", 1, 10], ["reps", "Reps per set", "Starting number for new exercises", "bg-pink", "train", 1, 50], ["sets", "Sets per day", "Train ring", "bg-pink", "train", 1, 60], ["days", "Workout days per week", "Shown in Progress", "bg-pink", "train", 1, 7], ["fuel", "Meals and drinks per day", "Fuel ring", "bg-orange", "food", 1, 20], ["water", "Glasses of water per day", "Fuel ring", "bg-cyan", "drop", 1, 20]].map(([key, t, sub, bg, ic, lo, hi]) => `
         <div class="row ico"><span class="sq ${bg}">${icon(ic)}</span><div class="main"><div class="t">${t}</div><div class="s">${sub}</div></div>
           <div class="ministep" data-goal="${key}" data-lo="${lo}" data-hi="${hi}"><button data-d="-1" aria-label="Less">${icon("minus")}</button><span class="num">${GOAL[key]}</span><button data-d="1" aria-label="More">${icon("plus")}</button></div></div>`).join("")}
       </div>
@@ -1463,9 +1562,9 @@ async function openSettings() {
       };
       $("#gWeight", s).onchange = async (e) => {
         const v = parseFloat(e.target.value);
-        GOAL.weight = v > 20 && v < 400 ? round2(fromUnit(v)) : null;
+        await setGoalWeight(v);
         if (!GOAL.weight) e.target.value = "";
-        await meta("goals", { ...GOAL }); toast(GOAL.weight ? `Goal weight set to ${wFmt(GOAL.weight)} ${S.unit}` : "Goal weight removed", "target");
+        toast(GOAL.weight ? `Goal weight set to ${wFmt(GOAL.weight)} ${S.unit}` : "Goal weight removed", "target");
       };
       s.querySelectorAll(".ministep").forEach((ms) => ms.querySelectorAll("button").forEach((b) => (b.onclick = async () => {
         const key = ms.dataset.goal, v = Math.min(+ms.dataset.hi, Math.max(+ms.dataset.lo, GOAL[key] + Number(b.dataset.d)));
@@ -1605,8 +1704,9 @@ async function planSheet() {
         $("#ppTip", s).hidden = !g; $("#ppFoot", s).hidden = !!g; if (g) $("#ppTip", s).textContent = g.rest;
         $("#ppLabel", s).textContent = items.length ? `Your workout · ${items.length} exercises` : "";
         $("#ppList", s).innerHTML = items.length
-          ? items.map((it, i) => { const e = areaExercises(it.area, true).find((x) => x.key === it.key); return `<div class="row ppr" style="--i:${i}"><span class="ppn num">${i + 1}</span><div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e, it)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div></div>`; }).join("")
+          ? items.map((it, i) => { const e = areaExercises(it.area, true).find((x) => x.key === it.key); return `<div class="row ppr" style="--i:${i}">${e.img ? `<button class="mvbtn" data-i="${i}" aria-label="See how to do ${esc(e.n)}">${movePic(e)}<b class="num">${i + 1}</b></button>` : `<span class="ppn num">${i + 1}</span>`}<div class="main"><div class="t">${esc(e.n)}</div><div class="s"><span class="num">${planTarget(e, it)}</span>${it.why ? ` · ${esc(it.why)}` : ""}</div></div></div>`; }).join("")
           : `<div class="empty">Tap an area above to see suggested exercises.</div>`;
+        s.querySelectorAll("#ppList .mvbtn").forEach((b) => (b.onclick = () => { const it = items[+b.dataset.i]; showHow(areaExercises(it.area, true).find((x) => x.key === it.key)); }));
         $("[data-sb=r]", s).disabled = !items.length;
       };
       s.querySelectorAll(".apick").forEach((b) => (b.onclick = () => {
