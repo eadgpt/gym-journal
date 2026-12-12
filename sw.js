@@ -1,8 +1,8 @@
 // Offline support: keeps the app files on the phone. Your journal data never goes through here.
-const CACHE = "gymjournal-v26";
+const CACHE = "gymjournal-v27";
 const PICS = "gymjournal-pictures"; // exercise pictures you've opened (kept across updates)
 const PIC_HOST = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/";
-const FILES = ["./", "index.html", "styles.css?v=26", "app.js?v=26", "exercises.js?v=26", "manifest.json", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+const FILES = ["./", "index.html", "styles.css?v=27", "app.js?v=27", "exercises.js?v=27", "manifest.json", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== PICS).map((k) => caches.delete(k)))));

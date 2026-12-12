@@ -494,10 +494,12 @@ async function viewToday() {
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const last = await meta("lastBackup");
   const count = (await req(store("food").count())) + (await req(store("weight").count())) + (await req(store("sets").count()));
-  if (!standalone || (count > 5 && (!last || Date.now() - last > 7 * 864e5))) {
+  // weekly backup reminder: first thing on Today when due
+  const due = isToday && count > 5 && (!last || Date.now() - last > 7 * 864e5);
+  const backupDue = due ? `<div class="group" id="hBackup" style="margin-bottom:12px"><button class="row ico" data-act="backup"><span class="sq bg-cyan">${icon("cloud")}</span><div class="main"><div class="t">Save a backup</div><div class="s">${last ? `Last one ${Math.floor((Date.now() - last) / 864e5)} days ago` : "You haven't saved one yet"}</div></div>${icon("right", "i chev")}</button></div>` : "";
+  if (!standalone) {
     notes = `<div class="grouplabel">Keep your journal safe</div><div class="group">
-      ${!standalone ? `<div class="row ico"><span class="sq bg-gray">${icon("phone")}</span><div class="main"><div class="t">Add to Home Screen</div><div class="s">In Safari tap Share, then “Add to Home Screen”. Safari then can't clear your journal.</div></div></div>` : ""}
-      ${count > 5 && (!last || Date.now() - last > 7 * 864e5) ? `<button class="row ico" data-act="backup"><span class="sq bg-cyan">${icon("cloud")}</span><div class="main"><div class="t">Save a backup</div><div class="s">${last ? `Last one ${Math.floor((Date.now() - last) / 864e5)} days ago` : "You haven't saved one yet"}</div></div>${icon("right", "i chev")}</button>` : ""}
+      <div class="row ico"><span class="sq bg-gray">${icon("phone")}</span><div class="main"><div class="t">Add to Home Screen</div><div class="s">In Safari tap Share, then “Add to Home Screen”. Safari then can't clear your journal.</div></div></div>
     </div>`;
   }
 
@@ -507,7 +509,7 @@ async function viewToday() {
   if (prevClosed && isToday) { const names = ["Morning", "Train", "Fuel"]; const hit = closedNow.findIndex((c, i) => c && !prevClosed[i]); if (hit >= 0) S.celebrate = names[hit]; }
   S.closed[S.date] = closedNow;
 
-  return `<div class="cols tgrid"><div class="col ca">${week}${rings}${next}</div><div class="col cb">
+  return `<div class="cols tgrid"><div class="col ca">${backupDue}${week}${rings}${next}</div><div class="col cb">
     <div class="sh"><h2>Summary</h2></div>
     <div class="tiles" id="hTiles">${wTile}${feelTile}${waterTile}${tTile}${fTile}${pTile}</div>
     </div><div class="col cc"><button class="sh shbtn${dayFolded() ? " folded" : ""}" data-act="dayFold" aria-expanded="${!dayFolded()}"><h2>Your day</h2><span class="aside gray">${items.length ? `${items.length} entr${items.length > 1 ? "ies" : "y"}` : ""}${icon("right", "i foldchev")}</span></button>
@@ -525,8 +527,8 @@ function setText(s) {
 const FEEL = { sleep: ["Awful", "Poor", "OK", "Good", "Great"], energy: ["Drained", "Low", "OK", "Good", "Strong"] };
 const getFeel = async (d) => (await meta("day:" + d)) || null;
 const feelDots = (n) => `<span class="fdots" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
-function feelSheet(existing) {
-  const d = S.date, v = { sleep: existing?.sleep || 0, energy: existing?.energy || 0 };
+function feelSheet(existing, d = S.date) {
+  const v = { sleep: existing?.sleep || 0, energy: existing?.energy || 0 };
   const scale = (k, label) => `<div class="grouplabel">${label}</div>
     <div class="rate" data-k="${k}" role="radiogroup" aria-label="${label}">${FEEL[k].map((w, i) => `<button role="radio" aria-checked="${v[k] === i + 1}" class="${v[k] === i + 1 ? "on" : ""}" data-v="${i + 1}"><b class="num">${i + 1}</b><span>${w}</span></button>`).join("")}</div>`;
   openSheet({
@@ -556,6 +558,18 @@ function feelSheet(existing) {
       };
     }
   });
+}
+
+/* first open of a new day: show the check-in once. A day starts at 4am, so a late-night look doesn't count. */
+async function morningCheckin() {
+  const d = todayKey();
+  const asked = () => { try { return localStorage.getItem("gj_checkin_asked") === d; } catch { return true; } };
+  if (new Date().getHours() < MORNING_START || asked()) return;
+  const existing = await getFeel(d);
+  // never interrupt something already open; it shows at the next open instead
+  if (asked() || document.hidden || !$("#sheetWrap").hidden || $(".alert-wrap, .cam, .coach, .menu")) return;
+  try { localStorage.setItem("gj_checkin_asked", d); } catch { return; }
+  if (!existing) feelSheet(null, d);
 }
 
 /* weigh-in sheet */
@@ -2079,8 +2093,9 @@ async function loadPrefs() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     if (todayKey() !== openedOn) { if (S.date === openedOn) S.date = todayKey(); openedOn = todayKey(); }
-    render(); // refresh "Up next" for the time of day
+    render().then(morningCheckin); // refresh "Up next" for the time of day
   });
+  morningCheckin();
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 })();
