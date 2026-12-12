@@ -1,4 +1,4 @@
-/* Gym Journal v3 — Apple-style. All data stays on this device (IndexedDB). */
+/* Gym Journal v3 — Apple-style. All data stays on this device (IndexedDB) unless you save a backup. */
 (() => {
 "use strict";
 
@@ -62,6 +62,8 @@ const P = {
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
   wand: '<path d="M4 20L15 9M14 4v2M19 9h2M17.5 5.5L19 4M11 3l.6 1.4L13 5l-1.4.6L11 7l-.6-1.4L9 5l1.4-.6z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><path d="M12 17.2h.01"/>',
+  gdrive: '<path d="M8.7 4.5h6.6l6 10.5-3 5H5.7l-3-5z"/><path d="M8.7 4.5l6 10.5M15.3 4.5L5.7 20M9 15h12.3"/>',
+  file: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/>',
   play: '<path d="M8 5.5v13l10-6.5z"/>'
 };
 const icon = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -495,7 +497,7 @@ async function viewToday() {
   if (!standalone || (count > 5 && (!last || Date.now() - last > 7 * 864e5))) {
     notes = `<div class="grouplabel">Keep your journal safe</div><div class="group">
       ${!standalone ? `<div class="row ico"><span class="sq bg-gray">${icon("phone")}</span><div class="main"><div class="t">Add to Home Screen</div><div class="s">In Safari tap Share, then “Add to Home Screen”. Safari then can't clear your journal.</div></div></div>` : ""}
-      ${count > 5 && (!last || Date.now() - last > 7 * 864e5) ? `<button class="row ico" data-act="settings"><span class="sq bg-cyan">${icon("cloud")}</span><div class="main"><div class="t">Save a backup</div><div class="s">${last ? `Last one ${Math.floor((Date.now() - last) / 864e5)} days ago` : "You haven't saved one yet"}</div></div>${icon("right", "i chev")}</button>` : ""}
+      ${count > 5 && (!last || Date.now() - last > 7 * 864e5) ? `<button class="row ico" data-act="backup"><span class="sq bg-cyan">${icon("cloud")}</span><div class="main"><div class="t">Save a backup</div><div class="s">${last ? `Last one ${Math.floor((Date.now() - last) / 864e5)} days ago` : "You haven't saved one yet"}</div></div>${icon("right", "i chev")}</button>` : ""}
     </div>`;
   }
 
@@ -1420,6 +1422,7 @@ function bind(m) {
       else if (act === "calSel") { S.calSel = d.k; render(); }
       else if (act === "month") { S.calMonth = d.m; render(); }
       else if (act === "settings") openSettings();
+      else if (act === "backup") startBackup();
     };
   });
   const wk = $("#hWeek", m);
@@ -1488,7 +1491,7 @@ function applyTheme(t) {
 }
 
 /* ---------- settings / backup ---------- */
-const blobToData = (b) => new Promise((res) => { if (!b) return res(null); const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+const blobToData = (b) => new Promise((res, rej) => { if (!b) return res(null); const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error("A photo could not be read, so the backup was stopped.")); r.readAsDataURL(b); });
 const dataToBlob = async (d) => (d ? (await fetch(d)).blob() : null);
 
 async function openSettings() {
@@ -1530,7 +1533,7 @@ async function openSettings() {
 
       <div class="grouplabel">Where your data lives</div>
       <div class="group">
-        <div class="row ico"><span class="sq bg-green">${icon("phone")}</span><div class="main"><div class="t">On this iPhone only</div><div class="s">Not on the internet, not in iCloud, not on GitHub.</div></div></div>
+        <div class="row ico"><span class="sq bg-green">${icon("phone")}</span><div class="main"><div class="t">On this iPhone only</div><div class="s">Nothing leaves this phone unless you save a backup.</div></div></div>
         <div class="row ico"><span class="sq bg-purple">${icon("lock")}</span><div class="main"><div class="t">Photos stay in this app</div><div class="s">They won't appear in your iPhone's Photos gallery. Each is saved smaller so they don't fill your phone.</div></div></div>
         <div class="row ico"><span class="sq bg-orange">${icon("photo")}</span><div class="main"><div class="t">${photos.length} body · ${foodPics.length} food photos</div><div class="s">${mb(bodyBytes)} MB and ${mb(foodBytes)} MB</div></div></div>
         <div class="row ico"><span class="sq bg-gray">${icon("unit")}</span><div class="main"><div class="t">${food.length + weight.length + sets.length} log entries</div><div class="s">${esc(est)} used in total</div></div></div>
@@ -1540,11 +1543,11 @@ async function openSettings() {
 
       <div class="grouplabel">Backup</div>
       <div class="group">
-        <button class="row ico" id="bExp"><span class="sq bg-cyan">${icon("cloud")}</span><div class="main"><div class="t">Save backup</div><div class="s">${last ? `Last one ${new Date(last).toLocaleDateString(undefined, { day: "numeric", month: "long" })}` : "No backup yet"}</div></div>${icon("right", "i chev")}</button>
+        <button class="row ico" id="bExp"><span class="sq bg-cyan">${icon("cloud")}</span><div class="main"><div class="t">Save backup</div><div class="s">${last ? `Last one ${new Date(last).toLocaleDateString(undefined, { day: "numeric", month: "long" })}` : "No backup yet"}${getDest() ? ` · ${getDest() === "file" ? "File" : DEST[getDest()]}` : ""}</div></div>${icon("right", "i chev")}</button>
+        ${getDest() ? `<button class="row ico" id="bDest"><span class="sq bg-gray">${icon("flip")}</span><div class="main"><div class="t">Change where backups go</div></div>${icon("right", "i chev")}</button>` : ""}
         <button class="row ico" id="bImp"><span class="sq bg-indigo">${icon("restore")}</span><div class="main"><div class="t">Restore from backup</div></div>${icon("right", "i chev")}</button>
       </div>
-      <div class="foot">Backup makes one file with everything. Save it to iCloud Drive, Google Drive or Files.</div>
-      <input type="file" accept=".json,application/json" class="hidden-input" id="bFile">
+      <div class="foot">One file with everything, photos included. Save it to Google Drive, iCloud Drive or Files.</div>
 
       <div class="group" style="margin-top:28px"><button class="row center danger" id="bWipe">Erase all data</button></div>`,
     onOpen: (s) => {
@@ -1573,9 +1576,9 @@ async function openSettings() {
         await meta("goals", { ...GOAL });
       })));
       s.querySelectorAll("[data-unit]").forEach((b) => (b.onclick = async () => { segMove(b); S.unit = b.dataset.unit; await meta("unit", S.unit); }));
-      $("#bExp", s).onclick = () => exportAll($("#bExp .t", s));
-      $("#bImp", s).onclick = () => $("#bFile", s).click();
-      $("#bFile", s).onchange = (e) => e.target.files[0] && importAll(e.target.files[0]);
+      $("#bExp", s).onclick = startBackup;
+      if ($("#bDest", s)) $("#bDest", s).onclick = () => openBackupPicker("save");
+      $("#bImp", s).onclick = () => openBackupPicker("load");
       $("#bWipe", s).onclick = async () => {
         if (!(await ask("Erase all data?", "Every weigh-in, meal, workout and photo on this phone will be deleted. This can't be undone.", "Erase", true))) return;
         if (!(await ask("Are you sure?", "Save a backup first if you're not.", "Erase everything", true))) return;
@@ -1586,39 +1589,205 @@ async function openSettings() {
   });
 }
 
-async function exportAll(label) {
-  label.textContent = "Preparing…";
-  try {
-    const [food, weight, sets, photos] = await Promise.all([all("food"), all("weight"), all("sets"), all("photos")]);
-    const out = {
-      app: "gym-journal", version: 2, exported: new Date().toISOString(), weight, sets,
-      meta: (await all("meta")).filter((m) => m.key !== "lastBackup"),
-      food: await Promise.all(food.map(async (f) => ({ ...f, photo: await blobToData(f.photo), thumb: await blobToData(f.thumb) }))),
-      photos: await Promise.all(photos.map(async (p) => ({ ...p, full: await blobToData(p.full), thumb: await blobToData(p.thumb) })))
-    };
-    const name = `gym-journal-${todayKey()}.json`;
-    const file = new File([JSON.stringify(out)], name, { type: "application/json" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "Gym Journal backup" });
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-    await meta("lastBackup", Date.now());
-    toast("Backup ready", "cloud");
-  } catch (e) { if (e.name !== "AbortError") toast("Backup failed: " + e.message, "x"); }
-  label.textContent = "Save backup";
+/* Backup: one file with everything, saved to the place you pick. Google Drive goes straight from the phone to your own Drive. */
+const GOOGLE_CLIENT_ID = "559260781320-s56se8o4gp9gm5p959ev2pve3hbjj08g.apps.googleusercontent.com"; // shared with the SG Clinics site (same web address)
+const DRIVE_NAME = "Gym Journal backup.json";
+const DEST = { gdrive: "Google Drive", icloud: "iCloud Drive", file: "a file" };
+const getDest = () => { try { const d = localStorage.getItem("gj_bk_dest"); return DEST[d] ? d : null; } catch { return null; } };
+const setDest = (d) => { try { localStorage.setItem("gj_bk_dest", d); } catch {} };
+const note = (msg, ic = "cloud", ms = 5000) => { toast(msg, ic); clearTimeout(toast._t); if (ms) toast._t = setTimeout(() => ($("#toast").hidden = true), ms); };
+const entryCount = async () => { let n = 0; for (const s of ["food", "weight", "sets", "photos"]) n += await req(store(s).count()); return n; };
+
+/* Built in pieces so a journal full of photos never has to sit in memory as one huge text. */
+async function buildBackup() {
+  const [food, weight, sets, photos, settings] = await Promise.all([all("food"), all("weight"), all("sets"), all("photos"), all("meta")]);
+  const head = JSON.stringify({ app: "gym-journal", version: 2, exported: new Date().toISOString(), weight, sets, meta: settings.filter((m) => m.key !== "lastBackup") });
+  const parts = [head.slice(0, -1), ',"food":['];
+  for (const [i, f] of food.entries()) parts.push(new Blob([i ? "," : "", JSON.stringify({ ...f, photo: await blobToData(f.photo), thumb: await blobToData(f.thumb) })]));
+  parts.push('],"photos":[');
+  for (const [i, p] of photos.entries()) parts.push(new Blob([i ? "," : "", JSON.stringify({ ...p, full: await blobToData(p.full), thumb: await blobToData(p.thumb) })]));
+  parts.push("]}");
+  return { blob: new Blob(parts, { type: "application/json" }), entries: food.length + weight.length + sets.length + photos.length, at: Date.now() };
+}
+async function applyBackup(data) {
+  for (const w of data.weight || []) await put("weight", w);
+  for (const s of data.sets || []) await put("sets", s);
+  for (const f of data.food || []) await put("food", { ...f, photo: await dataToBlob(f.photo), thumb: await dataToBlob(f.thumb) });
+  for (const p of data.photos || []) await put("photos", { ...p, full: await dataToBlob(p.full), thumb: await dataToBlob(p.thumb) });
+  for (const m of data.meta || []) if (m && typeof m.key === "string" && m.key !== "lastBackup") await put("meta", m);
+  await loadPrefs();
+}
+function parseBackup(text) {
+  let data; try { data = JSON.parse(text); } catch {}
+  if (data?.app !== "gym-journal") throw new Error("That isn't a Gym Journal backup.");
+  return data;
 }
 
+/* one backup or restore at a time; problems are shown in plain words */
+let bkBusy = false;
+async function runBackup(fn) {
+  if (bkBusy) return;
+  bkBusy = true;
+  try { await fn(); }
+  catch (e) { console.error(e); note(e?.message && e.message.length < 160 ? e.message : "Something went wrong. Please try again.", "x", 7000); }
+  finally { bkBusy = false; }
+}
+async function backupDone(at, msg) { await meta("lastBackup", at); closeSheet(); render(); note(msg); }
+
+/* Google Drive: permission covers only files made by this app, never the rest of your Drive */
+let gisP = null, tokenClient = null, token = null, tokenExp = 0, tokenWait = null;
+const gisReady = () => !!window.google?.accounts?.oauth2;
+function loadGis() {
+  return (gisP ||= new Promise((res, rej) => {
+    if (gisReady()) return res();
+    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    s.onload = () => res(); s.onerror = () => { gisP = null; s.remove(); rej(new Error("Couldn't reach Google. Check your internet.")); };
+    document.head.append(s);
+  }));
+}
+/* must run straight from a tap, or the phone blocks Google's sign-in window */
+async function getToken() {
+  if (token && Date.now() < tokenExp - 60e3) return token;
+  if (!gisReady()) { await loadGis(); throw new Error("Google is ready now. Tap again."); }
+  tokenClient ||= google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID, scope: "https://www.googleapis.com/auth/drive.file",
+    callback: (r) => {
+      const w = tokenWait; tokenWait = null; if (!w) return;
+      if (r.error) return w.rej(new Error(r.error === "access_denied" ? "Google sign-in was cancelled." : "Google sign-in didn't finish."));
+      if (!google.accounts.oauth2.hasGrantedAllScopes(r, "https://www.googleapis.com/auth/drive.file")) return w.rej(new Error("Google Drive wasn't allowed. Tap again and tick the Drive box."));
+      token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000;
+      try { localStorage.setItem("gj_gd_linked", "1"); } catch {}
+      w.res(token);
+    },
+    error_callback: (e) => { const w = tokenWait; tokenWait = null; w && w.rej(new Error(e?.type === "popup_closed" ? "Google sign-in was closed before it finished." : "Google sign-in was blocked. Allow pop-ups for this site and try again.")); }
+  });
+  let linked = false; try { linked = !!localStorage.getItem("gj_gd_linked"); } catch {}
+  return new Promise((res, rej) => { tokenWait = { res, rej }; tokenClient.requestAccessToken({ prompt: linked ? "" : "consent" }); });
+}
+const driveError = (status) => {
+  if (status === 401) { token = null; return new Error("Google sign-in expired. Tap again."); }
+  return new Error(`Google Drive said no (${status}). Your Drive may be full, or try again in a moment.`);
+};
+async function gd(path, opt = {}) {
+  const t = await getToken();
+  let r; try { r = await fetch("https://www.googleapis.com" + path, { ...opt, headers: { Authorization: "Bearer " + t, ...opt.headers } }); }
+  catch { throw new Error("Couldn't reach Google Drive. Check your internet."); }
+  if (!r.ok) throw driveError(r.status);
+  return r;
+}
+async function gdFind() {
+  const q = encodeURIComponent(`name = '${DRIVE_NAME}' and trashed = false`);
+  const r = await gd(`/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime,appProperties)&spaces=drive`);
+  return (await r.json()).files?.[0] || null;
+}
+/* resumable upload: the only kind Google allows for big files (photos) */
+async function gdUpload(id, b) {
+  const info = { name: DRIVE_NAME, mimeType: "application/json", appProperties: { entries: String(b.entries) }, description: "Backup of your Gym Journal. To restore: Settings, Restore from backup, Google Drive." };
+  const r = await gd(`/upload/drive/v3/files${id ? "/" + id : ""}?uploadType=resumable`, { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/json" }, body: JSON.stringify(info) });
+  const to = r.headers.get("Location");
+  if (!to) throw new Error("Google Drive didn't start the upload. Try again in a moment.");
+  await new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open("PUT", to); x.setRequestHeader("Content-Type", "application/json");
+    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 2e6) note(`Saving to Google Drive… ${Math.round((e.loaded / e.total) * 100)}%`, "cloud", 0); };
+    x.onload = () => (x.status >= 200 && x.status < 300 ? res() : rej(driveError(x.status)));
+    x.onerror = () => rej(new Error("The upload was interrupted. Your last backup is unchanged. Tap to try again."));
+    x.send(b.blob);
+  });
+}
+async function gdBackup() {
+  await getToken();
+  note("Saving to Google Drive… keep the app open", "cloud", 0);
+  const f = await gdFind(), mine = await entryCount(), theirs = Number(f?.appProperties?.entries) || 0;
+  // a new or erased phone must not silently replace a fuller backup
+  if (f && theirs > mine && (!(await meta("lastBackup")) || theirs - mine > 10)) {
+    $("#toast").hidden = true;
+    if (!(await ask("Replace the fuller backup?", `Google Drive has ${theirs} entries, this phone has ${mine}. If this is a new phone, cancel and use Restore from backup first.`, "Replace", true))) return note("Nothing was changed");
+    note("Saving to Google Drive… keep the app open", "cloud", 0);
+  }
+  const b = await buildBackup();
+  await gdUpload(f?.id, b);
+  await backupDone(b.at, "Backed up to your Google Drive");
+}
+async function gdRestore() {
+  await getToken();
+  note("Looking in Google Drive…", "cloud", 0);
+  const f = await gdFind();
+  if (!f) return note("No Gym Journal backup in this Google Drive yet", "x");
+  $("#toast").hidden = true;
+  const n = f.appProperties?.entries;
+  if (!(await ask("Restore this backup?", `Saved ${new Date(f.modifiedTime).toLocaleString(undefined, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}${n ? `, ${n} entries` : ""}. Entries from the same days will be replaced.`, "Restore"))) return;
+  note("Restoring… keep the app open", "cloud", 0);
+  await applyBackup(parseBackup(await (await gd(`/drive/v3/files/${f.id}?alt=media`)).text()));
+  closeSheet(); render(); note("Backup restored");
+}
+
+/* iCloud Drive and files */
+const backupFile = (b) => new File([b.blob], `gym-journal-${todayKey()}.json`, { type: "application/json" });
+const canShareFile = () => { try { return matchMedia("(pointer: coarse)").matches && navigator.canShare({ files: [new File(["x"], "x.json", { type: "application/json" })] }); } catch { return false; } };
+async function fileSave() {
+  const b = await buildBackup(), file = backupFile(b);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  await backupDone(b.at, "Backup file sent to Downloads");
+}
+/* the save menu only opens straight from a tap, so the file is made ready first */
+function icloudSave() {
+  if (!canShareFile()) return runBackup(fileSave);
+  openSheet({
+    title: "Save to iCloud Drive", left: "Cancel",
+    body: `<div class="group" style="margin-top:12px">${["Tap <b>Open save menu</b> below", "Tap <b>Save to Files</b>", "Tap <b>iCloud Drive</b>, then <b>Save</b>"].map((t, i) => `<div class="row ico"><span class="sq bg-cyan">${i + 1}</span><div class="main"><div class="t">${t}</div></div></div>`).join("")}</div>
+      <button class="btn fill block" id="bkGo" style="margin-top:20px" disabled>Getting your backup ready…</button>`,
+    onOpen: async (s) => {
+      const go = $("#bkGo", s);
+      try {
+        const b = await buildBackup(), file = backupFile(b);
+        go.disabled = false; go.textContent = "Open save menu";
+        go.onclick = () => runBackup(async () => {
+          try { await navigator.share({ files: [file], title: "Gym Journal backup" }); }
+          catch (e) { if (e.name === "AbortError") return note("Cancelled. Nothing was saved.", "x"); throw new Error("Couldn't open the save menu. Try Save a file instead."); }
+          await backupDone(b.at, "Backup saved");
+        });
+      } catch (e) { console.error(e); go.textContent = "Couldn't make the backup"; }
+    }
+  });
+}
+
+function doBackup(dest) {
+  setDest(dest);
+  if (dest === "gdrive") return runBackup(gdBackup);
+  if (dest === "icloud") return icloudSave();
+  return runBackup(fileSave);
+}
+const startBackup = () => (getDest() ? doBackup(getDest()) : openBackupPicker("save"));
+function openBackupPicker(mode) {
+  const save = mode === "save";
+  loadGis().catch(() => {}); // ready before the tap
+  const opt = (id, bg, ic, t, s) => `<button class="row ico" data-dest="${id}"><span class="sq ${bg}">${icon(ic)}</span><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div>${icon("right", "i chev")}</button>`;
+  openSheet({
+    title: save ? "Where to save?" : "Where is your backup?", left: "Cancel",
+    body: `<div class="group" style="margin-top:12px">
+        ${opt("gdrive", "bg-green", "gdrive", "Google Drive", save ? "Easiest. Sign in once, then it's one tap." : "Finds your newest backup by itself.")}
+        ${opt("icloud", "bg-cyan", "cloud", "iCloud Drive", save ? "A few taps each time. We'll show you where." : "Pick the backup file from iCloud Drive.")}
+        ${opt("file", "bg-gray", "file", save ? "Save a file" : "Choose a file", save ? "Goes to Downloads. Move it where you like." : "From Downloads or anywhere else.")}
+      </div>
+      <div class="foot">${save ? "We'll remember your choice. Your backup, photos included, goes only to the place you pick. Google's sign-in window will say “SG Clinics”: that's your own sign-in, shared by both your apps." : "Entries from the same days will be replaced. Everything else on this phone stays."}</div>
+      <input type="file" accept=".json,application/json" class="hidden-input" id="bFile">`,
+    onOpen: (s) => {
+      s.querySelectorAll("[data-dest]").forEach((b) => (b.onclick = () => {
+        if (save) doBackup(b.dataset.dest);
+        else if (b.dataset.dest === "gdrive") runBackup(gdRestore);
+        else $("#bFile", s).click();
+      }));
+      $("#bFile", s).onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) runBackup(() => importAll(f)); };
+    }
+  });
+}
 async function importAll(file) {
-  try {
-    const data = JSON.parse(await file.text());
-    if (data.app !== "gym-journal") throw new Error("not a Gym Journal backup");
-    if (!(await ask("Restore this backup?", "Entries from the same days will be replaced.", "Restore"))) return;
-    for (const w of data.weight || []) await put("weight", w);
-    for (const s of data.sets || []) await put("sets", s);
-    for (const f of data.food || []) await put("food", { ...f, photo: await dataToBlob(f.photo), thumb: await dataToBlob(f.thumb) });
-    for (const p of data.photos || []) await put("photos", { ...p, full: await dataToBlob(p.full), thumb: await dataToBlob(p.thumb) });
-    for (const m of data.meta || []) if (m && typeof m.key === "string" && m.key !== "lastBackup") await put("meta", m);
-    await loadPrefs();
-    closeSheet(); render(); toast("Backup restored", "cloud");
-  } catch (e) { toast("Restore failed: " + e.message, "x"); }
+  const data = parseBackup(await file.text());
+  if (!(await ask("Restore this backup?", "Entries from the same days will be replaced.", "Restore"))) return;
+  note("Restoring… keep the app open", "cloud", 0);
+  await applyBackup(data);
+  closeSheet(); render(); note("Backup restored");
 }
 
 /* ---------- exercise picture (public-domain free-exercise-db) ---------- */
@@ -1804,7 +1973,7 @@ let helpEl = null;
 function startHelp(firstVisit) {
   if (helpEl) return;
   const steps = (HELP[S.tab] || []).filter(([sel]) => { const el = $(sel); return el && el.getClientRects().length; });
-  if (firstVisit) steps.unshift([null, "Welcome to Gym Journal", "A private journal for your weight, workouts, food and progress photos. Everything stays on this phone. Here's a quick tour."]);
+  if (firstVisit) steps.unshift([null, "Welcome to Gym Journal", "A private journal for your weight, workouts, food and progress photos. Everything stays on this phone unless you back it up. Here's a quick tour."]);
   if (!steps.length) return;
   let i = 0;
   const el = document.createElement("div");
@@ -1905,6 +2074,7 @@ async function loadPrefs() {
   await loadPrefs();
   try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
   await render(true);
+  if (getDest() === "gdrive") loadGis().catch(() => {}); // so one tap is enough
   let openedOn = todayKey();
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
